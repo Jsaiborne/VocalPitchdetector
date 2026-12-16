@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -449,6 +450,16 @@ fun PlaybackScreen(
 
     val canShowAds = LocalCanShowAds.current
 
+    // Speed and the A–B loop are Pro (installs from before Pro keep them). A locked player always
+    // runs at 1× with no loop, also if Pro goes away while this screen is open
+    val playbackExtras = LocalProAccess.current.hasPlaybackExtras
+    LaunchedEffect(playbackExtras) {
+        if (!playbackExtras) {
+            if (viewModel.playbackSpeed != 1f) viewModel.setSpeed(1f)
+            viewModel.clearLoop()
+        }
+    }
+
     val appPrefs = remember { context.getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE) }
     // What the graph shows is remembered from the last time a recording was open
     var showCurve by remember { mutableStateOf(appPrefs.getBoolean(PREF_PLAYBACK_CURVE, true)) }
@@ -723,15 +734,27 @@ private fun PlaybackLoopSpeedControls(
 ) {
     var speedMenuOpen by remember { mutableStateOf(false) }
     val buttonPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+    // Locked: every control is still shown, but opens the upgrade screen instead
+    val pro = LocalProAccess.current
+    val locked = !pro.hasPlaybackExtras
+    val guarded: (() -> Unit) -> () -> Unit = { action -> if (locked) pro.openUpgrade else action }
 
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        if (locked) {
+            Icon(
+                Icons.Default.Lock,
+                contentDescription = "Pro",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
         Box {
             OutlinedButton(
-                onClick = { speedMenuOpen = true },
+                onClick = guarded { speedMenuOpen = true },
                 modifier = Modifier.height(32.dp),
                 contentPadding = buttonPadding
             ) {
@@ -751,7 +774,7 @@ private fun PlaybackLoopSpeedControls(
         }
 
         OutlinedButton(
-            onClick = onSetStart,
+            onClick = guarded(onSetStart),
             modifier = Modifier.height(32.dp),
             contentPadding = buttonPadding
         ) {
@@ -761,7 +784,7 @@ private fun PlaybackLoopSpeedControls(
             )
         }
         OutlinedButton(
-            onClick = onSetEnd,
+            onClick = guarded(onSetEnd),
             modifier = Modifier.height(32.dp),
             contentPadding = buttonPadding
         ) {
@@ -771,7 +794,7 @@ private fun PlaybackLoopSpeedControls(
             )
         }
 
-        IconButton(onClick = onToggleLoop, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = guarded(onToggleLoop), modifier = Modifier.size(36.dp)) {
             Icon(
                 imageVector = Icons.Default.Repeat,
                 contentDescription = if (loopEnabled) "Turn loop off" else "Turn loop on",

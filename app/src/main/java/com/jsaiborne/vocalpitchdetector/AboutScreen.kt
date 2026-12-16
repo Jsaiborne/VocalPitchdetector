@@ -32,14 +32,18 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -136,6 +140,8 @@ private fun AppTabContent(
         )
         Spacer(modifier = Modifier.height(24.dp))
 
+        ProSection()
+
         // --- THE PRIVACY BUTTON ---
         // This only shows up if the user is in a regulated region (EEA/UK/etc.)
         if (consentManager.isPrivacyOptionsRequired()) {
@@ -167,6 +173,32 @@ private fun AppTabContent(
             Text("Back")
         }
     }
+}
+
+/** Whether Pro is unlocked, with a way to buy it or restore it on a new phone. */
+@Composable
+private fun ProSection() {
+    val pro = LocalProAccess.current
+    val context = LocalContext.current
+    val billing = remember { BillingManager.get(context) }
+    val message by billing.message.collectAsState()
+    DisposableEffect(billing) { onDispose { billing.clearMessage() } }
+
+    Text(
+        text = if (pro.isPro) "Pro is unlocked. Thank you for your support!" else "You're using the free version.",
+        style = MaterialTheme.typography.titleSmall
+    )
+    if (!pro.isPro) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            OutlinedButton(onClick = pro.openUpgrade) { Text("See what Pro includes") }
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(onClick = { billing.refresh(reportResult = true) }) { Text("Restore purchase") }
+        }
+        message?.let {
+            Text(text = it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+    Spacer(modifier = Modifier.height(24.dp))
 }
 
 @Suppress("FunctionParameterNaming")

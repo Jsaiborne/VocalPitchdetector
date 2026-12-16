@@ -6,7 +6,9 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -215,22 +217,39 @@ fun ExerciseScreen(
         step = ExerciseStep.EDIT
     }
 
+    // Locked warm-ups and creating past the free limit open the upgrade screen instead. Editing,
+    // renaming and deleting stay free, and exercises kept over the limit (after a refund) stay playable
+    val pro = LocalProAccess.current
+    val canCreate = canCreateExercise(pro.isPro, mine.orEmpty().size)
     val libraryActions = LibraryActions(
         onSelect = {
-            exercise = it
-            bpm = it.bpm
-            step = ExerciseStep.SETUP
+            if (isExerciseLocked(it.id, it.builtIn, pro.isPro)) {
+                pro.openUpgrade()
+            } else {
+                exercise = it
+                bpm = it.bpm
+                step = ExerciseStep.SETUP
+            }
         },
         onNew = {
-            val blank = Exercise(id = newExerciseId(), name = "My exercise", notes = emptyList())
-            openEditor(blank, true, ExerciseStep.LIBRARY)
+            if (canCreate) {
+                val blank = Exercise(id = newExerciseId(), name = "My exercise", notes = emptyList())
+                openEditor(blank, true, ExerciseStep.LIBRARY)
+            } else {
+                pro.openUpgrade()
+            }
         },
         onEdit = { openEditor(it, false, ExerciseStep.LIBRARY) },
         onRename = { renaming = it },
         onDuplicate = {
-            val copy = it.copy(id = newExerciseId(), name = copyName(it.name), builtIn = false)
-            // A built-in is copied straight into the editor; a copy of your own is saved as it is
-            if (it.builtIn) openEditor(copy, true, ExerciseStep.LIBRARY) else persist(copy)
+            // Copying a locked warm-up needs Pro too, or the free slot would be a way round its lock
+            if (!canCreate || isExerciseLocked(it.id, it.builtIn, pro.isPro)) {
+                pro.openUpgrade()
+            } else {
+                val copy = it.copy(id = newExerciseId(), name = copyName(it.name), builtIn = false)
+                // A built-in is copied straight into the editor; a copy of your own is saved as it is
+                if (it.builtIn) openEditor(copy, true, ExerciseStep.LIBRARY) else persist(copy)
+            }
         },
         onDelete = { delete(it) }
     )
@@ -249,13 +268,19 @@ fun ExerciseScreen(
 
     // A run uses nearly the whole screen so the piano and graph get as much room as possible
     val compact = step == ExerciseStep.RUN || step == ExerciseStep.EDIT
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = if (compact) 6.dp else 16.dp, vertical = if (compact) 2.dp else 8.dp)
-        ) {
-            if (step == ExerciseStep.EDIT && editing != null) {
+    val showsEditor = step == ExerciseStep.EDIT && editing != null
+    // Only the list and the result get a banner; the run, the setup and the editor are all
+    // buttons, keys and singing, where an ad would only get in the way
+    val bannerId = when {
+        showsEditor -> null
+        step == ExerciseStep.LIBRARY || step == ExerciseStep.EDIT || current == null ->
+            BuildConfig.BANNER_AD_UNIT_EXERCISE_LIST_ID
+        step == ExerciseStep.RESULT -> BuildConfig.BANNER_AD_UNIT_EXERCISE_RESULT_ID
+        else -> null
+    }
+    Column(modifier = modifier.fillMaxSize()) {
+        ExerciseContentBox(snackbar = snackbar, compact = compact, modifier = Modifier.weight(1f)) {
+            if (showsEditor && editing != null) {
                 ExerciseEditor(
                     exercise = editing,
                     isNew = draftIsNew,
@@ -355,7 +380,7 @@ fun ExerciseScreen(
                 }
             }
         }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+        if (bannerId != null) ScreenBanner(adUnitId = bannerId)
     }
 
     renaming?.let { target ->
@@ -369,5 +394,27 @@ fun ExerciseScreen(
             },
             onDismiss = { renaming = null }
         )
+    }
+}
+
+/**
+ * The current step's content, padded (less for the compact run and editor), with the snackbar along
+ * its bottom edge so it sits above the banner rather than over it.
+ */
+@Composable
+private fun ExerciseContentBox(
+    snackbar: SnackbarHostState,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = if (compact) 6.dp else 16.dp, vertical = if (compact) 2.dp else 8.dp),
+            content = content
+        )
+        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -648,6 +649,10 @@ fun RecordingsScreen(
                     onSelect = { viewModel.enterSelection() }
                 )
             }
+        },
+        // Hidden while searching: the keyboard would lift the ad up right under the typing
+        bottomBar = {
+            if (!searchOpen) ScreenBanner(adUnitId = BuildConfig.BANNER_AD_UNIT_RECORDINGS_ID)
         }
     ) { paddingValues ->
         Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
@@ -835,6 +840,9 @@ private fun RecordingActions(
     onDelete: () -> Unit
 ) {
     var shareMenuOpen by remember { mutableStateOf(false) }
+    // CSV export is Pro (installs from before Pro keep it); audio sharing stays free
+    val pro = LocalProAccess.current
+    val csvLocked = !pro.hasPlaybackExtras
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onToggleStar) {
             Icon(
@@ -874,9 +882,14 @@ private fun RecordingActions(
                 )
                 DropdownMenuItem(
                     text = { Text("Share pitch data (CSV)") },
+                    trailingIcon = if (csvLocked) {
+                        { Icon(Icons.Default.Lock, contentDescription = "Pro", modifier = Modifier.size(18.dp)) }
+                    } else {
+                        null
+                    },
                     onClick = {
                         shareMenuOpen = false
-                        onShareCsv()
+                        if (csvLocked) pro.openUpgrade() else onShareCsv()
                     }
                 )
             }

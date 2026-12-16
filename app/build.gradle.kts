@@ -50,8 +50,8 @@ android {
         applicationId = "com.jsaiborne.vocalpitchdetector"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.2.0"
+        versionCode = 8
+        versionName = "2.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -109,6 +109,15 @@ android {
                 "BANNER_AD_UNIT_PLAYBACK_LANDSCAPE_ID",
                 "\"ca-app-pub-3940256099942544/2014213617\""
             )
+
+            // Bottom banners on the recordings list, exercise list and exercise result (test ID)
+            for (field in listOf(
+                "BANNER_AD_UNIT_RECORDINGS_ID",
+                "BANNER_AD_UNIT_EXERCISE_LIST_ID",
+                "BANNER_AD_UNIT_EXERCISE_RESULT_ID"
+            )) {
+                buildConfigField("String", field, "\"ca-app-pub-3940256099942544/9214589741\"")
+            }
         }
 
         getByName("release") {
@@ -151,6 +160,17 @@ android {
                 "BANNER_AD_UNIT_PLAYBACK_LANDSCAPE_ID",
                 "\"$realPlaybackLandscapeId\""
             )
+
+            // Bottom banners on the recordings list, exercise list and exercise result. A missing
+            // key leaves the ID blank, and that screen then simply shows no banner
+            mapOf(
+                "BANNER_AD_UNIT_RECORDINGS_ID" to "ADMOB_RECORDINGS_BANNER_ID",
+                "BANNER_AD_UNIT_EXERCISE_LIST_ID" to "ADMOB_EXERCISE_LIST_BANNER_ID",
+                "BANNER_AD_UNIT_EXERCISE_RESULT_ID" to "ADMOB_EXERCISE_RESULT_BANNER_ID"
+            ).forEach { (field, key) ->
+                val id = keystoreProperties.getProperty(key) ?: ""
+                buildConfigField("String", field, "\"$id\"")
+            }
 
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -219,4 +239,6 @@ dependencies {
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     // Google Play in-app review sheet (replaces the old timed "rate us" dialog)
     implementation("com.google.android.play:review:2.0.2")
+    // Google Play Billing, for the one-time Pro purchase (see docs/pro-upgrade-plan.md)
+    implementation("com.android.billingclient:billing:9.1.0")
 }

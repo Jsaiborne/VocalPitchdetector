@@ -87,7 +87,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,15 +110,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavHostController
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
 import java.io.File
 import java.util.Locale
 import kotlin.math.ln
@@ -1068,34 +1063,6 @@ private fun MicUnavailableBanner(onRetry: () -> Unit) {
     }
 }
 
-@Composable
-fun AdaptiveBannerAd(
-    modifier: Modifier = Modifier,
-    adUnitId: String,
-    customWidth: Int? = null
-) {
-    val config = LocalConfiguration.current
-    val adWidth = customWidth ?: config.screenWidthDp
-    key(adWidth) {
-        AndroidView(
-            modifier = modifier,
-            factory = { ctx ->
-                AdView(ctx).apply {
-                    this.adUnitId = adUnitId
-                    val adSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
-                        ctx,
-                        adWidth
-                    )
-                    this.setAdSize(adSize)
-                    this.loadAd(AdRequest.Builder().build())
-                }
-            },
-            update = {},
-            onRelease = { adView -> adView.destroy() }
-        )
-    }
-}
-
 @Suppress("LongParameterList", "LongMethod", "MagicNumber")
 @Composable
 private fun TopAppBarLandscapeCompact(
@@ -1557,6 +1524,8 @@ private fun SettingsMenu(
     ) {
         // Collected here, inside the menu, so the live level is only tracked while the menu is open
         val liveVolumeRms by settings.volumeRms.collectAsState()
+
+        ProMenuItems(onDismiss = onDismiss)
 
         // Tools stay pinned above the scrolling settings so they are always in reach
         val rangeTestReason = settings.rangeTestUnavailableReason

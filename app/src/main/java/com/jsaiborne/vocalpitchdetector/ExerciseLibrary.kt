@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -54,6 +55,9 @@ internal fun ExerciseLibrary(
     bestScore: (Exercise) -> Int?,
     actions: LibraryActions
 ) {
+    val pro = LocalProAccess.current
+    // Shown as soon as the user's own exercises are known to fill the free slot
+    val slotFull = mine != null && !canCreateExercise(pro.isPro, mine.size)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -64,7 +68,11 @@ internal fun ExerciseLibrary(
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("My exercises", modifier = Modifier.weight(1f))
             FilledTonalButton(onClick = actions.onNew) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    if (slotFull) Icons.Filled.Lock else Icons.Filled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("New")
             }
@@ -77,6 +85,7 @@ internal fun ExerciseLibrary(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             else -> {
+                if (slotFull) FreeSlotNote(onUpgrade = pro.openUpgrade)
                 for (exercise in mine) {
                     ExerciseCard(
                         exercise = exercise,
@@ -98,6 +107,7 @@ internal fun ExerciseLibrary(
             ExerciseCard(
                 exercise = exercise,
                 best = bestScore(exercise),
+                locked = isExerciseLocked(exercise.id, exercise.builtIn, pro.isPro),
                 onClick = { actions.onSelect(exercise) },
                 menu = listOf("Copy & edit" to { actions.onDuplicate(exercise) })
             )
@@ -126,12 +136,28 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** The free version keeps one exercise of your own; this says so, with a way to get more. */
+@Composable
+private fun FreeSlotNote(onUpgrade: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "The free version keeps $FREE_SAVED_EXERCISES exercise of your own.",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TextButton(onClick = onUpgrade) { Text("Get Pro") }
+    }
+}
+
 @Composable
 private fun ExerciseCard(
     exercise: Exercise,
     best: Int?,
     onClick: () -> Unit,
-    menu: List<Pair<String, () -> Unit>>
+    menu: List<Pair<String, () -> Unit>>,
+    // A Pro warm-up: still listed, with a lock in place of the best score; tapping it offers Pro
+    locked: Boolean = false
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // The card itself is the button, so the press ripple keeps to its rounded shape
@@ -168,14 +194,23 @@ private fun ExerciseCard(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Pill(
-                    best?.let { "$it%" } ?: "–",
-                    modifier = Modifier.widthIn(min = 52.dp),
-                    emphasized = best != null,
-                    style = MaterialTheme.typography.titleMedium
-                )
+                if (locked) {
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = "Pro",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Pill(
+                        best?.let { "$it%" } ?: "–",
+                        modifier = Modifier.widthIn(min = 52.dp),
+                        emphasized = best != null,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
                 Text(
-                    "best",
+                    if (locked) "Pro" else "best",
                     modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
