@@ -3,7 +3,24 @@ package com.jsaiborne.vocalpitchdetector
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What the playback notification shows. */
-data class PlaybackStatus(val title: String, val isPlaying: Boolean)
+data class PlaybackStatus(
+    val title: String,
+    val isPlaying: Boolean,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L
+)
+
+/** Subtitle text shown in the playback notification. */
+internal fun playbackNotificationText(status: PlaybackStatus?): String {
+    if (status == null) return "Paused"
+    val hasDuration = status.durationMs > 0L
+    return if (status.isPlaying) {
+        if (hasDuration) "Playing · ${formatDuration(status.durationMs)}" else "Playing"
+    } else {
+        val pos = formatDuration(status.positionMs)
+        if (hasDuration) "Paused at $pos / ${formatDuration(status.durationMs)}" else "Paused at $pos"
+    }
+}
 
 /** The playback actions the notification can trigger. */
 interface PlaybackControls {

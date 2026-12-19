@@ -2,6 +2,7 @@
 
 package com.jsaiborne.vocalpitchdetector
 
+import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
 import android.media.AudioAttributes
@@ -10,6 +11,8 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.PowerManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -213,10 +216,10 @@ class PlaybackViewModel : ViewModel(), PlaybackControls {
                     applySpeed(it)
                     it.start()
                 } else {
-                    updatePlaying(false)
-                    abandonAudioFocus()
                     currentPositionMs = 0L
                     it.seekTo(0)
+                    updatePlaying(false)
+                    abandonAudioFocus()
                 }
             }
             player
@@ -321,7 +324,12 @@ class PlaybackViewModel : ViewModel(), PlaybackControls {
         if (PlaybackSession.controls !== this) return
         // Before the first play (or after Stop) there is no notification to update
         if (PlaybackSession.status.value == null && !isPlaying) return
-        PlaybackSession.status.value = PlaybackStatus(sessionTitle, isPlaying)
+        PlaybackSession.status.value = PlaybackStatus(
+            title = sessionTitle,
+            isPlaying = isPlaying,
+            positionMs = currentPositionMs,
+            durationMs = totalDurationMs
+        )
     }
 
     private fun requestAudioFocus(): Boolean {
@@ -353,6 +361,7 @@ class PlaybackViewModel : ViewModel(), PlaybackControls {
     fun seekTo(positionMs: Long) {
         mediaPlayer?.seekTo(positionMs.toInt())
         currentPositionMs = positionMs
+        if (!isPlaying) publishStatus()
     }
 
     fun updatePositionFromPlayer() {
@@ -461,6 +470,11 @@ fun PlaybackScreen(
     }
 
     val appPrefs = remember { context.getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE) }
+    // Android 13+ needs a runtime permission for the playback notification. Playback starts
+    // whatever the answer; without it playback just has no visible notification.
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { viewModel.togglePlayPause() }
     // What the graph shows is remembered from the last time a recording was open
     var showCurve by remember { mutableStateOf(appPrefs.getBoolean(PREF_PLAYBACK_CURVE, true)) }
     var showDots by remember { mutableStateOf(appPrefs.getBoolean(PREF_PLAYBACK_DOTS, false)) }
@@ -662,7 +676,18 @@ fun PlaybackScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IconButton(onClick = { viewModel.togglePlayPause() }, enabled = !viewModel.loadFailed) {
+                IconButton(
+                    onClick = {
+                        val alreadyAsked = appPrefs.getBoolean(PREF_ASKED_NOTIFICATIONS, false)
+                        if (!viewModel.isPlaying && !notificationPermissionGranted(context) && !alreadyAsked) {
+                            appPrefs.edit().putBoolean(PREF_ASKED_NOTIFICATIONS, true).apply()
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.togglePlayPause()
+                        }
+                    },
+                    enabled = !viewModel.loadFailed
+                ) {
                     Icon(
                         imageVector = if (viewModel.isPlaying) {
                             Icons.Default.Pause

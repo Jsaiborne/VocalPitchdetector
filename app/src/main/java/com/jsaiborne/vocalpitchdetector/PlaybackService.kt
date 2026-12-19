@@ -35,6 +35,8 @@ class PlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observeJob: Job? = null
     private var noisyReceiverRegistered = false
+    private var inForeground = false
+    private var lastStartId = 0
 
     // Unplugging headphones would otherwise switch playback to the loudspeaker
     private val noisyReceiver = object : BroadcastReceiver() {
@@ -49,14 +51,22 @@ class PlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        isRunning = true
         createChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_TOGGLE_PLAY -> PlaybackSession.controls?.togglePlayPause()
-            ACTION_STOP -> PlaybackSession.controls?.stopPlayback()
+        lastStartId = startId
+        if (intent?.action == ACTION_STOP) {
+            observeJob?.cancel()
+            PlaybackSession.controls?.stopPlayback()
+            // Satisfy startForegroundService if this arrived before the service entered foreground
+            if (!inForeground) enterForeground(buildNotification(null))
+            finish()
+            return START_NOT_STICKY
+        }
+
+        if (intent?.action == ACTION_TOGGLE_PLAY) {
+            PlaybackSession.controls?.togglePlayPause()
         }
 
         val status = PlaybackSession.status.value
@@ -73,13 +83,14 @@ class PlaybackService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // The app was swiped away from recents: stop playing rather than play on with no screen
+        observeJob?.cancel()
         PlaybackSession.controls?.stopPlayback()
         finish()
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
-        isRunning = false
+        inForeground = false
         observeJob?.cancel()
         unregisterNoisyReceiver()
         scope.cancel()
@@ -104,16 +115,21 @@ class PlaybackService : Service() {
     private fun finish() {
         observeJob?.cancel()
         unregisterNoisyReceiver()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        if (inForeground) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            inForeground = false
+        }
+        if (lastStartId != 0) stopSelf(lastStartId) else stopSelf()
     }
 
     private fun enterForeground(notification: Notification): Boolean = try {
+        logNotificationBlockIfAny()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        inForeground = true
         true
     } catch (e: IllegalStateException) {
         // e.g. Android refused to start a foreground service from the background
@@ -124,6 +140,20 @@ class PlaybackService : Service() {
         false
     }
 
+    private fun logNotificationBlockIfAny() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (!manager.areNotificationsEnabled()) {
+            Log.w(TAG, "Notifications are disabled for this app; playback notification will not show")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = manager.getNotificationChannel(CHANNEL_ID)
+            if (channel?.importance == NotificationManager.IMPORTANCE_NONE) {
+                Log.w(TAG, "Notification channel '$CHANNEL_ID' is disabled; playback notification will not show")
+            }
+        }
+    }
+
     private fun buildNotification(status: PlaybackStatus?): Notification {
         val immutable = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val playing = status?.isPlaying == true
@@ -132,7 +162,9 @@ class PlaybackService : Service() {
             this,
             REQUEST_OPEN,
             Intent(this, MainActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
             ),
             immutable
         )
@@ -152,13 +184,13 @@ class PlaybackService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_play)
             .setContentTitle(status?.title?.takeIf { it.isNotBlank() } ?: "Vocal recording")
-            .setContentText(if (playing) "Playing" else "Paused")
+            .setContentText(playbackNotificationText(status))
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(0, if (playing) "Pause" else "Play", togglePlay)
             .addAction(0, "Stop", stop)
@@ -201,12 +233,8 @@ class PlaybackService : Service() {
         private const val REQUEST_TOGGLE_PLAY = 11
         private const val REQUEST_STOP = 12
 
-        @Volatile
-        private var isRunning = false
-
-        /** Call when playback starts, while the app is visible. Does nothing if already running. */
+        /** Call when playback starts, while the app is visible. */
         fun start(context: Context) {
-            if (isRunning) return
             ContextCompat.startForegroundService(context, Intent(context, PlaybackService::class.java))
         }
     }

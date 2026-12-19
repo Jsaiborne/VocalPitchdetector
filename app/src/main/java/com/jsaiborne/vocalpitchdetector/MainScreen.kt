@@ -126,7 +126,7 @@ import kotlinx.coroutines.launch
 
 private const val PREFS_NAME = APP_PREFS_NAME
 private const val PREF_SOLFEGE = "UseSolfege"
-private const val PREF_ASKED_NOTIFICATIONS = "AskedNotificationPermission"
+internal const val PREF_ASKED_NOTIFICATIONS = "AskedNotificationPermission"
 
 // Settings remembered between app launches
 private const val PREF_AUTO_CENTER = "AutoCenter"
@@ -164,7 +164,7 @@ private const val RECORDING_TIMER_TICK_MS = 250L
 private const val PERMISSION_DIALOG_MIN_MS = 500L
 
 /** Notifications only need a runtime permission from Android 13 (Tiramisu) on. */
-private fun notificationPermissionGranted(context: Context): Boolean {
+internal fun notificationPermissionGranted(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
     val state = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
     return state == PackageManager.PERMISSION_GRANTED
