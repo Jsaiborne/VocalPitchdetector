@@ -3,7 +3,6 @@
 package com.jsaiborne.vocalpitchdetector
 
 import android.util.Log
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,14 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 
@@ -58,9 +55,6 @@ fun AboutScreen(navController: NavHostController, consentManager: ConsentManager
     val uriHandler = LocalUriHandler.current
 
     val email = "bahehdowski@gmail.com"
-    val website = "https://jsaiborne.github.io/"
-    val github = "https://github.com/Jsaiborne"
-    val xUrl = "https://x.com/Jsaiborne"
 
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("App", "Dev")
@@ -101,10 +95,7 @@ fun AboutScreen(navController: NavHostController, consentManager: ConsentManager
 
                 1 -> DevTabContent(
                     uriHandler = uriHandler,
-                    email = email,
-                    website = website,
-                    github = github,
-                    xUrl = xUrl
+                    email = email
                 )
             }
         }
@@ -205,10 +196,7 @@ private fun ProSection() {
 @Composable
 private fun DevTabContent(
     uriHandler: androidx.compose.ui.platform.UriHandler,
-    email: String,
-    website: String,
-    github: String,
-    xUrl: String
+    email: String
 ) {
     Column(
         modifier = Modifier
@@ -220,26 +208,29 @@ private fun DevTabContent(
         Text(text = "Developer", style = MaterialTheme.typography.titleLarge)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = """
-                Hey! I’m Jotham Saiborne — a Master’s student in Computer Science,
-                web and Android developer, and hobbyist musician. I love building
-                clean, easy-to-use apps, whether that’s full-stack web projects with
-                React and Node or native Android apps with Kotlin and Jetpack Compose.
-                I enjoy taking ideas from a rough sketch to a polished, working product —
-                and I’m always experimenting with new tech and creative projects along the way.
-
-                Outside code, I have a deep interest in music — which keeps my creativity sharp
-                and helps me think about rhythm and structure in software. Finally, I am a devoted
-                Christian and my faith in the Lord Jesus Christ is most important to me.
-            """.trimIndent(),
+            text = "Hi, and thank you for downloading my app! I enjoy building Android apps that solve " +
+                "real problems and make everyday tasks a little easier. Thank you for your support, " +
+                "and I hope this app is a real help to you.",
             style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "“Give thanks to the Lord, for he is good.\nHis love endures forever.”",
+            style = MaterialTheme.typography.bodyMedium,
+            fontStyle = FontStyle.Italic
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Psalm 136:1",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(text = "Contact", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Email row with icon
+        // The subject line tells feedback about this app apart from other mail
         ContactRow(
             leading = {
                 Icon(
@@ -248,56 +239,8 @@ private fun DevTabContent(
                     modifier = Modifier.width(28.dp)
                 )
             },
-            label = "Email",
-            uri = "mailto:$email",
-            uriHandler = uriHandler
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Website row with icon
-        ContactRow(
-            leading = {
-                Icon(
-                    imageVector = Icons.Filled.Language,
-                    contentDescription = "Website",
-                    modifier = Modifier.width(28.dp)
-                )
-            },
-            label = "Website",
-            uri = website,
-            uriHandler = uriHandler
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // GitHub row — use imported vector drawable
-        ContactRow(
-            leading = {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_logo_github),
-                    contentDescription = "GitHub logo",
-                    modifier = Modifier.size(24.dp)
-                )
-            },
-            label = "GitHub",
-            uri = github,
-            uriHandler = uriHandler
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // X row — use imported vector drawable
-        ContactRow(
-            leading = {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_logo_x),
-                    contentDescription = "X logo",
-                    modifier = Modifier.size(16.dp)
-                )
-            },
-            label = "X (formerly Twitter)",
-            uri = xUrl,
+            label = email,
+            uri = "mailto:$email?subject=Vocal%20Pitch%20Detector",
             uriHandler = uriHandler
         )
     }
